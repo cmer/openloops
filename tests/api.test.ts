@@ -1,6 +1,7 @@
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import Database from "better-sqlite3";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { REFRESH_WAIT_MS } from "../shared/types.js";
 import { createApp } from "../server/app.js";
@@ -64,6 +65,24 @@ describe("auth", () => {
   });
 });
 
+describe("guide", () => {
+  it("sends the text only when the caller's version is stale", async () => {
+    expect((await makeApp().request("/api/guide")).status).toBe(401);
+
+    const first = (await (await authed("/api/guide")).json()) as { version: string; changed: boolean; guide?: string };
+    expect(first.changed).toBe(true);
+    expect(first.version).toMatch(/^[0-9a-f]{12}$/);
+    expect(first.guide).toContain("## Links");
+
+    const stale = (await (await authed("/api/guide?have=000000000000")).json()) as { changed: boolean; guide?: string };
+    expect(stale.changed).toBe(true);
+    expect(stale.guide).toBeTruthy();
+
+    const current = (await (await authed(`/api/guide?have=${first.version}`)).json()) as Record<string, unknown>;
+    expect(current).toEqual({ version: first.version, changed: false });
+  });
+});
+
 describe("upsert", () => {
   it("is idempotent on external_key for one item or an array", async () => {
     const first = await authed("/api/items/upsert", {
@@ -108,6 +127,50 @@ describe("upsert", () => {
     const matches = listed.items.filter((item) => item.external_key === "loop-1");
     expect(matches).toHaveLength(1);
     expect(matches[0]?.title).toBe("Second title");
+  });
+
+  it("stores labeled links, clears them with null, and rejects bad ones", async () => {
+    const links = [
+      { label: "Approve in Ramp", url: "https://app.ramp.com/bills/abc123" },
+      { label: "Open the email", url: "https://mail.google.com/mail/u/0/#all/1a2375b1f5cd1322" },
+    ];
+    const res = await authed("/api/items/upsert", {
+      method: "POST",
+      body: JSON.stringify({ external_key: "ramp-1", section: "action", title: "Approve the bill", links }),
+    });
+    expect(res.status).toBe(200);
+    const listed = (await (await authed("/api/items")).json()) as { items: { id: number; links: unknown }[] };
+    expect(listed.items[0]?.links).toEqual(links);
+
+    const id = listed.items[0]!.id;
+    const patched = await authed(`/api/items/${id}`, { method: "PATCH", body: JSON.stringify({ links: null }) });
+    expect(((await patched.json()) as { item: { links: unknown } }).item.links).toBeNull();
+
+    for (const bad of [
+      [{ label: "No scheme", url: "javascript:alert(1)" }],
+      [{ label: "", url: "https://example.com" }],
+      [{ label: "No url" }],
+      "https://example.com",
+      Array.from({ length: 7 }, (_, n) => ({ label: `L${n}`, url: `https://example.com/${n}` })),
+    ]) {
+      const rejected = await authed(`/api/items/${id}`, { method: "PATCH", body: JSON.stringify({ links: bad }) });
+      expect(rejected.status).toBe(400);
+    }
+  });
+
+  it("adds the links column to a database made before it existed", () => {
+    db.close();
+    const path = join(dir, "old.db");
+    const old = new Database(path);
+    old.exec(`CREATE TABLE items (
+      id INTEGER PRIMARY KEY AUTOINCREMENT, external_key TEXT UNIQUE, section TEXT NOT NULL, original_section TEXT,
+      title TEXT NOT NULL, body TEXT, source TEXT, link TEXT, owner TEXT, options_json TEXT, choice TEXT,
+      last_reply TEXT, due_at TEXT, snoozed_until TEXT, created_at TEXT NOT NULL, updated_at TEXT NOT NULL,
+      last_activity_at TEXT NOT NULL, closed_at TEXT, status TEXT NOT NULL)`);
+    old.close();
+    db = openDatabase(path);
+    const columns = (db.prepare(`PRAGMA table_info(items)`).all() as { name: string }[]).map((c) => c.name);
+    expect(columns).toContain("links_json");
   });
 
   it("rejects a bad batch without writing any of it", async () => {

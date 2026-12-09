@@ -3,6 +3,8 @@ import {
   isUserAction,
   isSection,
   isStatus,
+  MAX_LINKS,
+  type ItemLink,
   type ItemStatus,
   type Option,
   type Section,
@@ -17,6 +19,7 @@ export type ItemChanges = {
   body?: string | null;
   source?: string | null;
   link?: string | null;
+  links?: ItemLink[] | null;
   owner?: string | null;
   options?: Option[] | null;
   choice?: string | null;
@@ -38,6 +41,7 @@ const MUTABLE = new Set([
   "body",
   "source",
   "link",
+  "links",
   "owner",
   "options",
   "choice",
@@ -97,19 +101,34 @@ function cleanOptions(value: unknown): Option[] | null {
   });
 }
 
-function cleanLink(value: unknown): string | null {
+function cleanLink(value: unknown, field = "link"): string | null {
   if (value == null || value === "") return null;
-  if (typeof value !== "string") throw new HttpError(400, "link must be a string");
+  if (typeof value !== "string") throw new HttpError(400, `${field} must be a string`);
+  if (value.length > 2_000) throw new HttpError(400, `${field} is too long`);
   let url: URL;
   try {
     url = new URL(value.trim());
   } catch {
-    throw new HttpError(400, "link must be an http(s) URL");
+    throw new HttpError(400, `${field} must be an http(s) URL`);
   }
   if (url.protocol !== "http:" && url.protocol !== "https:") {
-    throw new HttpError(400, "link must be an http(s) URL");
+    throw new HttpError(400, `${field} must be an http(s) URL`);
   }
   return url.toString();
+}
+
+function cleanLinks(value: unknown): ItemLink[] | null {
+  if (value == null) return null;
+  if (!Array.isArray(value)) throw new HttpError(400, "links must be an array");
+  if (value.length === 0) return null;
+  if (value.length > MAX_LINKS) throw new HttpError(400, `links can have at most ${MAX_LINKS} entries`);
+  return value.map((entry, index) => {
+    if (!isRecord(entry)) throw new HttpError(400, `links[${index}] must be an object`);
+    const label = cleanText(entry.label, `links[${index}].label`, 80, true)!;
+    const url = cleanLink(entry.url, `links[${index}].url`);
+    if (!url) throw new HttpError(400, `links[${index}].url is required`);
+    return { label, url };
+  });
 }
 
 export function parseItemChanges(input: unknown): ParsedChanges {
@@ -145,6 +164,7 @@ export function parseItemChanges(input: unknown): ParsedChanges {
   if (present.has("source")) changes.source = cleanText(source.source, "source", 200, false);
   if (present.has("owner")) changes.owner = cleanText(source.owner, "owner", 200, false);
   if (present.has("link")) changes.link = cleanLink(source.link);
+  if (present.has("links")) changes.links = cleanLinks(source.links);
   if (present.has("options")) changes.options = cleanOptions(source.options);
   if (present.has("choice")) changes.choice = cleanText(source.choice, "choice", 200, false);
   if (present.has("last_reply")) changes.last_reply = cleanText(source.last_reply, "last_reply", 4_000, false);

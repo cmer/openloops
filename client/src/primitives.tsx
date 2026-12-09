@@ -1,5 +1,5 @@
 import type { ButtonHTMLAttributes, ReactNode } from "react";
-import type { Item } from "../../shared/types";
+import type { Item, ItemLink } from "../../shared/types";
 import { SECTION_LABEL } from "./sections";
 import { ageDays, ageLabel, formatDay, hostname, isOverdue } from "./time";
 
@@ -74,12 +74,31 @@ export function WasFlag({ item }: { item: Item }) {
   return <span className="ol-flag ol-flag--stalled">Was: {SECTION_LABEL[item.original_section]}</span>;
 }
 
-export function HostLink({ url }: { url: string }) {
-  return (
-    <a className="ol-link" href={url} target="_blank" rel="noreferrer" onClick={(event) => event.stopPropagation()}>
-      {hostname(url)} ↗
+/** The card's labeled links, then the older single `link` (labeled by its host) when it isn't already listed. */
+export function cardLinks(item: Item): ItemLink[] {
+  const links = [...(item.links ?? [])];
+  if (item.link && !links.some((entry) => entry.url === item.link)) {
+    links.push({ label: `Open ${hostname(item.link)}`, url: item.link });
+  }
+  return links;
+}
+
+/** Links render as buttons beside Done: the card's job is usually finished on the other end of one. */
+export function LinkButtons({ item, size }: { item: Item; size?: "sm" }) {
+  return cardLinks(item).map((entry) => (
+    <a
+      key={entry.url}
+      className={`ol-btn ol-btn--link${size === "sm" ? " ol-btn--sm" : ""}`}
+      href={entry.url}
+      target="_blank"
+      rel="noreferrer"
+      title={entry.url}
+      onClick={(event) => event.stopPropagation()}
+    >
+      <span className="sensitive">{entry.label}</span>
+      <span aria-hidden="true">↗</span>
     </a>
-  );
+  ));
 }
 
 export function choiceLabel(item: Item): string {
