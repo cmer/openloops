@@ -19,6 +19,7 @@ type ItemRow = {
   body: string | null;
   source: string | null;
   link: string | null;
+  links_json: string | null;
   owner: string | null;
   options_json: string | null;
   choice: string | null;
@@ -119,19 +120,27 @@ export function openDatabase(path: string): DB {
     CREATE INDEX IF NOT EXISTS idx_events_actor_created ON events(actor, created_at);
     CREATE INDEX IF NOT EXISTS idx_outbox_pending ON outbox(acked_at);
   `);
+  migrate(db);
   return db;
 }
 
-function mapItem(row: ItemRow): Item {
-  let options: Item["options"] = null;
-  if (row.options_json) {
-    try {
-      const parsed: unknown = JSON.parse(row.options_json);
-      options = Array.isArray(parsed) ? (parsed as Item["options"]) : null;
-    } catch {
-      options = null;
-    }
+/** Columns added after the first release. Each is added once to an existing database. */
+function migrate(db: DB): void {
+  const columns = new Set((db.prepare(`PRAGMA table_info(items)`).all() as { name: string }[]).map((c) => c.name));
+  if (!columns.has("links_json")) db.exec(`ALTER TABLE items ADD COLUMN links_json TEXT`);
+}
+
+function parseJsonArray<T>(raw: string | null): T[] | null {
+  if (!raw) return null;
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    return Array.isArray(parsed) && parsed.length ? (parsed as T[]) : null;
+  } catch {
+    return null;
   }
+}
+
+function mapItem(row: ItemRow): Item {
   return {
     id: row.id,
     external_key: row.external_key,
@@ -141,8 +150,9 @@ function mapItem(row: ItemRow): Item {
     body: row.body,
     source: row.source,
     link: row.link,
+    links: parseJsonArray(row.links_json),
     owner: row.owner,
-    options,
+    options: parseJsonArray(row.options_json),
     choice: row.choice,
     last_reply: row.last_reply,
     due_at: row.due_at,
@@ -164,6 +174,7 @@ function snapshot(item: Item): string {
     body: item.body,
     source: item.source,
     link: item.link,
+    links: item.links,
     owner: item.owner,
     options: item.options,
     choice: item.choice,
@@ -214,7 +225,7 @@ function insertEvent(
 function writeUpdate(db: DB, item: Item): void {
   db.prepare(
     `UPDATE items SET
-      external_key = ?, section = ?, original_section = ?, title = ?, body = ?, source = ?, link = ?, owner = ?,
+      external_key = ?, section = ?, original_section = ?, title = ?, body = ?, source = ?, link = ?, links_json = ?, owner = ?,
       options_json = ?, choice = ?, last_reply = ?, due_at = ?, snoozed_until = ?,
       created_at = ?, updated_at = ?, last_activity_at = ?, closed_at = ?, status = ?
      WHERE id = ?`,
@@ -226,6 +237,7 @@ function writeUpdate(db: DB, item: Item): void {
     item.body,
     item.source,
     item.link,
+    item.links ? JSON.stringify(item.links) : null,
     item.owner,
     item.options ? JSON.stringify(item.options) : null,
     item.choice,
@@ -269,6 +281,7 @@ function materialize(
   if (keys.has("body")) next.body = changes.body ?? null;
   if (keys.has("source")) next.source = changes.source ?? null;
   if (keys.has("link")) next.link = changes.link ?? null;
+  if (keys.has("links")) next.links = changes.links ?? null;
   if (keys.has("owner")) next.owner = changes.owner ?? null;
   if (keys.has("options")) next.options = changes.options ?? null;
   if (keys.has("choice")) next.choice = changes.choice ?? null;
@@ -367,10 +380,10 @@ export function upsertItems(
   const results: { id: number; external_key: string | null; created: boolean }[] = [];
   const insert = db.prepare(
     `INSERT INTO items (
-      external_key, section, original_section, title, body, source, link, owner,
+      external_key, section, original_section, title, body, source, link, links_json, owner,
       options_json, choice, last_reply, due_at, snoozed_until,
       created_at, updated_at, last_activity_at, closed_at, status
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
   );
   const find = db.prepare(`SELECT * FROM items WHERE external_key = ?`);
 
@@ -395,6 +408,7 @@ export function upsertItems(
         body: null,
         source: null,
         link: null,
+        links: null,
         owner: null,
         options: null,
         choice: null,
@@ -418,6 +432,7 @@ export function upsertItems(
           next.body,
           next.source,
           next.link,
+          next.links ? JSON.stringify(next.links) : null,
           next.owner,
           next.options ? JSON.stringify(next.options) : null,
           next.choice,

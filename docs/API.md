@@ -4,13 +4,14 @@ The assistant talks to OpenLoops over a JSON API with a bearer token (`API_TOKEN
 
 ## How an assistant should use it
 
-1. Give every real-world loop a stable `external_key` (`ask:email:1842`). The same key updates the same row and returns the same id. Never reuse a key for a different loop.
-2. `POST /api/items/upsert` with the open set. Send the real section, not `stalled`. Omit `last_activity_at` on a routine sync so you do not wake a stalled card by accident.
-3. `POST /api/items/:id/close` when the loop is resolved. There is no delete.
-4. `GET /api/events?since=<cursor>` for actions the webhook missed. `since` is exclusive. Only `user` events are returned.
-5. `GET /api/outbox`, act, then `POST /api/outbox/ack` with the ids you handled.
-6. `POST /api/sync/complete` so the sidebar can show the sync time. This also clears a pending Refresh.
-7. If you relay messages to other bots, `PUT /api/bots` with the current list whenever it changes, so the message box can offer them after `@`.
+1. `GET /api/guide?have=<saved version>` at the start of each sync. It returns the card-writing rules only when they changed since your saved version.
+2. Give every real-world loop a stable `external_key` (`ask:email:1842`). The same key updates the same row and returns the same id. Never reuse a key for a different loop.
+3. `POST /api/items/upsert` with the open set. Send the real section, not `stalled`. Omit `last_activity_at` on a routine sync so you do not wake a stalled card by accident.
+4. `POST /api/items/:id/close` when the loop is resolved. There is no delete.
+5. `GET /api/events?since=<cursor>` for actions the webhook missed. `since` is exclusive. Only `user` events are returned.
+6. `GET /api/outbox`, act, then `POST /api/outbox/ack` with the ids you handled.
+7. `POST /api/sync/complete` so the sidebar can show the sync time. This also clears a pending Refresh.
+8. If you relay messages to other bots, `PUT /api/bots` with the current list whenever it changes, so the message box can offer them after `@`.
 
 A reply stays open until you close the card. A choice is already done; do the thing they picked. A drop means do not recreate that key. A snooze means stay quiet until `value`. A move is the person correcting your filing. A `refresh_requested` event means they pressed Refresh: run a sync now, then `POST /api/sync/complete`. [GROKBOT_SETUP_PROMPT.md](GROKBOT_SETUP_PROMPT.md) is a copy-paste prompt for wiring an assistant that has routines, a webhook trigger, memory, and a secrets store.
 
@@ -86,6 +87,28 @@ curl -s "$BASE/healthz"
 { "ok": true }
 ```
 
+### GET /api/guide
+
+The card-writing rules for the assistant, as markdown: sections, fields, and what links to add. They ship with the server, so an upgrade can change them without anyone editing the assistant's prompt. `version` is a hash of the text.
+
+Pass the version you saved as `have`. When it matches, the response leaves out `guide` and is a few bytes long, so it is cheap to check on every sync.
+
+```bash
+curl -s "$BASE/api/guide?have=250fa46059a1" -H "Authorization: Bearer $API_TOKEN"
+```
+
+```json
+{ "version": "250fa46059a1", "changed": false }
+```
+
+Without `have`, or with an older version:
+
+```json
+{ "version": "250fa46059a1", "changed": true, "guide": "# How to write OpenLoops cards\n..." }
+```
+
+The source is [`server/guide.ts`](../server/guide.ts). Keep it short. An assistant reads all of it each time the version changes.
+
 ### POST /api/items/upsert
 
 One object or an array. Matched on `external_key`. Without `external_key`, each call creates a row.
@@ -94,11 +117,20 @@ Sections: `decision`, `action`, `question_for_you`, `question_from_you`, `stalle
 
 Status: `open`, `done`, `dropped`, `snoozed`. `who` is an alias for `owner`. `options` is `[{ "label", "value" }]`.
 
+`links` is `[{ "label", "url" }]`, at most 6: the places the person goes to act on the card, most useful first. The board shows each one as a button beside Done. `label` is a short verb phrase (`Approve in Ramp`), at most 80 characters. `url` is an `http` or `https` URL, at most 2,000 characters. Sending `links` replaces the whole list, and `null` or `[]` clears it. `link` is the older single, unlabeled URL. It still works and shows as an "Open <host>" button after `links`.
+
 ```bash
 curl -s -X POST "$BASE/api/items/upsert" \
   -H "Authorization: Bearer $API_TOKEN" \
   -H "Content-Type: application/json" \
   -d '{"external_key":"demo-1","section":"action","title":"Send the sample note","source":"chat"}'
+```
+
+```bash
+curl -s -X POST "$BASE/api/items/upsert" \
+  -H "Authorization: Bearer $API_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"external_key":"ask:ramp:INV040603","section":"action","title":"Approve the Copier Earth bill, CA$425.14","source":"Ramp","links":[{"label":"Approve in Ramp","url":"https://bills.example.com/INV040603"},{"label":"Open the email","url":"https://mail.example.com/thread/1a2375b1f5cd1322"}]}'
 ```
 
 ```bash
@@ -130,6 +162,7 @@ A card looks like this wherever an item is returned:
   "body": null,
   "source": "chat",
   "link": null,
+  "links": null,
   "owner": null,
   "options": null,
   "choice": null,

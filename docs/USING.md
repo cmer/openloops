@@ -24,7 +24,7 @@ Shortcuts in the editor: `d` done, `s` snooze until tomorrow, `x` drop, `r` repl
 
 ## Cards
 
-A list card shows the title, source, age in days (older than 7 days is highlighted), due date, link, and an expandable markdown note. A kanban card shows the title, source, age, and due date. The editor has the full note, the link, who it belongs to, the event history, and the actions: decision options, Done, Snooze (tomorrow, Friday, next week, or a date, each at 09:00 local), Drop, and Reply. Choosing an option marks the card done. A reply stays on the card until the assistant closes it. The list shows seven cards in a section, then a control to show the rest.
+A list card shows the title, source, age in days (older than 7 days is highlighted), due date, and an expandable markdown note. Links the assistant attached (the bill to approve, the email to answer) show as buttons next to Done and open in a new tab. A kanban card shows the title, source, age, and due date. The editor has the full note, the link buttons, who it belongs to, the event history, and the actions: decision options, Done, Snooze (tomorrow, Friday, next week, or a date, each at 09:00 local), Drop, and Reply. Choosing an option marks the card done. A reply stays on the card until the assistant closes it. The list shows seven cards in a section, then a control to show the rest.
 
 ## Snooze and stall
 

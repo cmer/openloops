@@ -3,6 +3,7 @@ import { Hono } from "hono";
 import { createAccessChecker, type AccessOptions } from "./access.js";
 import { bearerToken, safeEqual } from "./auth.js";
 import { handleFrom, normalizeBots, routeMessage, type Bot } from "./bots.js";
+import { GUIDE, GUIDE_VERSION } from "./guide.js";
 import { assistantNameFrom } from "./names.js";
 import {
   ackOutbox,
@@ -191,6 +192,12 @@ export function createApp(opts: AppOptions): Hono {
     const presented = bearerToken(c.req.header("authorization"));
     if (!presented || !safeEqual(presented, opts.apiToken)) return c.json({ error: "Unauthorized" }, 401);
     await next();
+  });
+
+  // Read at the start of every sync. With ?have=<current version> the answer is a few bytes.
+  api.get("/guide", (c) => {
+    if (c.req.query("have") === GUIDE_VERSION) return c.json({ version: GUIDE_VERSION, changed: false });
+    return c.json({ version: GUIDE_VERSION, changed: true, guide: GUIDE });
   });
 
   api.post("/items/upsert", async (c) => {

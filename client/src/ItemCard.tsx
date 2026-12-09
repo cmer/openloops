@@ -2,7 +2,7 @@ import { useId, useState, type FormEvent, type MouseEvent, type RefObject } from
 import type { Item } from "../../shared/types";
 import type { ActionType } from "./api";
 import { Markdown } from "./markdown";
-import { Age, Btn, Gutter, HostLink, WasFlag, choiceLabel } from "./primitives";
+import { Age, Btn, Gutter, LinkButtons, WasFlag, cardLinks, choiceLabel } from "./primitives";
 import { customSnooze, snoozeChoices, tomorrowInputValue } from "./time";
 
 export type OnAct = (type: ActionType, value?: string) => void;
@@ -209,20 +209,12 @@ export function ItemCard({
           </button>
         </h3>
         <WasFlag item={item} />
-        {(item.owner || item.link) && (
+        {item.owner && (
           <div className="ol-facts-line">
-            {item.owner && (
-              <span>
-                <span className="k">Who</span>
-                <span className="sensitive">{item.owner}</span>
-              </span>
-            )}
-            {item.link && (
-              <span>
-                <span className="k">Link</span>
-                <HostLink url={item.link} />
-              </span>
-            )}
+            <span>
+              <span className="k">Who</span>
+              <span className="sensitive">{item.owner}</span>
+            </span>
           </div>
         )}
         {item.choice && (
@@ -252,6 +244,7 @@ export function ItemCard({
             <Btn size="sm" disabled={busy} aria-expanded={panel === "reply"} onClick={() => toggle("reply")}>
               Reply
             </Btn>
+            <LinkButtons item={item} size="sm" />
             {details}
             <span className="ol-spacer" />
             {panel !== "drop" && (
@@ -260,8 +253,11 @@ export function ItemCard({
               </Btn>
             )}
           </div>
-        ) : details ? (
-          <div className="ol-actions">{details}</div>
+        ) : details || cardLinks(item).length ? (
+          <div className="ol-actions">
+            <LinkButtons item={item} size="sm" />
+            {details}
+          </div>
         ) : null}
 
         {open && panel === "snooze" && <SnoozePanel now={now} busy={busy} onAct={act} />}

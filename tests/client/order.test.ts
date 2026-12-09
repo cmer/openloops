@@ -15,6 +15,7 @@ function item(id: number, patch: Partial<Item> = {}): Item {
     body: null,
     source: null,
     link: null,
+    links: null,
     owner: null,
     options: null,
     choice: null,

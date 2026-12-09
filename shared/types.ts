@@ -32,6 +32,15 @@ export type Option = {
   value: string;
 };
 
+/** Most labeled links one card can carry. */
+export const MAX_LINKS = 6;
+
+/** A place the person acts on a card: the bill to approve, the thread to answer, the form to fill. */
+export type ItemLink = {
+  label: string;
+  url: string;
+};
+
 export type Item = {
   id: number;
   external_key: string | null;
@@ -41,6 +50,7 @@ export type Item = {
   body: string | null;
   source: string | null;
   link: string | null;
+  links: ItemLink[] | null;
   owner: string | null;
   options: Option[] | null;
   choice: string | null;

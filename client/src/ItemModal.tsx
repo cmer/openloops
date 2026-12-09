@@ -3,7 +3,7 @@ import type { Item, Section } from "../../shared/types";
 import { getItemDetail, type ActionType, type ItemEvent } from "./api";
 import { OptionButtons, ReplyPanel, SnoozePanel, type OnAct } from "./ItemCard";
 import { Markdown } from "./markdown";
-import { Btn, HostLink, choiceLabel } from "./primitives";
+import { Btn, LinkButtons, cardLinks, choiceLabel } from "./primitives";
 import { SECTION_LABEL } from "./sections";
 import { ageDays, ageLabel, ago, formatDay, isOverdue, snoozeChoices } from "./time";
 
@@ -141,7 +141,6 @@ export function ItemModal({
   ];
   if (item.owner) fields.push(["Who", <span className="sensitive">{item.owner}</span>]);
   if (section === "stalled" && item.original_section) fields.push(["Was", SECTION_LABEL[item.original_section]]);
-  if (item.link) fields.push(["Link", <HostLink url={item.link} />]);
   if (item.choice) fields.push(["Chose", <span className="sensitive">{choiceLabel(item)}</span>]);
   if (item.last_reply) fields.push(["You replied", <span className="sensitive">{item.last_reply}</span>]);
 
@@ -231,6 +230,7 @@ export function ItemModal({
                 >
                   Reply
                 </Btn>
+                <LinkButtons item={item} />
                 <span className="ol-spacer" />
                 {armed ? (
                   <Btn variant="armed" k="x" disabled={busy} onClick={() => act("drop")}>
@@ -250,7 +250,14 @@ export function ItemModal({
               </p>
             </>
           ) : (
-            <p className="ol-closed-note">This one is closed. j and k still move through the board.</p>
+            <>
+              {cardLinks(item).length > 0 && (
+                <div className="ol-actions">
+                  <LinkButtons item={item} />
+                </div>
+              )}
+              <p className="ol-closed-note">This one is closed. j and k still move through the board.</p>
+            </>
           )}
         </div>
       </div>

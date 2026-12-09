@@ -50,7 +50,10 @@ const samples: ItemChanges[] = [
     body: "Demo only. There is no invoice and no bakery.",
     source: "email",
     owner: "You",
-    link: "https://example.com/northwind-invoice",
+    links: [
+      { label: "Open the invoice", url: "https://example.com/northwind-invoice" },
+      { label: "Reply in Gmail", url: "https://example.com/mail/thread-1842" },
+    ],
     due_at: atHour(1, 17),
     created_at: iso(-1 * day),
     updated_at: iso(-1 * day),
