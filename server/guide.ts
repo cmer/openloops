@@ -34,7 +34,7 @@ Every card needs at least one link when the loop lives somewhere I can open. Lin
 - \`links\`: \`[{"label","url"}]\`, max 6, most useful first.
 - Link the exact item (the bill, the email thread, the PR, the form, the filtered approval queue), never an app's home page.
 - \`label\` starts with a verb: \`Approve in Ramp\`, \`Reply in Gmail\`. Max 80.
-- \`url\`: http(s), max 2,000. Use one seen in the source or built from the app's known pattern. Gmail thread: \`https://mail.google.com/mail/u/<account email>/#all/<thread id>\`.
+- \`url\`: http(s), max 2,000. Use one seen in the source or built from the app's known pattern. Gmail thread: \`https://mail.google.com/mail/?authuser=<account email>#all/<thread id>\` (put the account in the \`authuser\` query parameter; never put the email in the \`/mail/u/\` path, which Gmail answers with 'Temporary Error (404)').
 - Add the source message too when it holds context: \`Open the email\`.
 - Never guess a URL. No tracking or unsubscribe links. Without one, say in \`body\` where to find it.
 - Each upsert replaces the list; \`null\` clears it.

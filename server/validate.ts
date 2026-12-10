@@ -9,6 +9,7 @@ import {
   type Option,
   type Section,
 } from "../shared/types.js";
+import { normalizeGmailUrl } from "../shared/gmail.js";
 import { HttpError } from "./errors.js";
 
 export type ItemChanges = {
@@ -114,7 +115,7 @@ function cleanLink(value: unknown, field = "link"): string | null {
   if (url.protocol !== "http:" && url.protocol !== "https:") {
     throw new HttpError(400, `${field} must be an http(s) URL`);
   }
-  return url.toString();
+  return normalizeGmailUrl(url.toString());
 }
 
 function cleanLinks(value: unknown): ItemLink[] | null {

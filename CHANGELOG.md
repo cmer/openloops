@@ -2,6 +2,12 @@
 
 All notable changes to OpenLoops are listed here. Versions follow [Semantic Versioning](https://semver.org/): a major version means an existing install or assistant needs changes to keep working. The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [Unreleased]
+
+### Fixed
+
+- Gmail links open the right thread again. Gmail now answers `https://mail.google.com/mail/u/<email>/#…` with "Temporary Error (404)", so the card guide asks for `https://mail.google.com/mail/?authuser=<email>#all/<thread id>`, and the server rewrites old-format links on save and when it returns stored cards. Assistants pick up the new rule on their next `GET /api/guide` check because the guide version changed.
+
 ## [1.0.0] - 2026-12-09
 
 The first tagged release. From here on, the API, webhook payloads, and environment variables are stable within 1.x.

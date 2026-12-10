@@ -94,17 +94,17 @@ The card-writing rules for the assistant, as markdown: sections, fields, and wha
 Pass the version you saved as `have`. When it matches, the response leaves out `guide` and is a few bytes long, so it is cheap to check on every sync.
 
 ```bash
-curl -s "$BASE/api/guide?have=250fa46059a1" -H "Authorization: Bearer $API_TOKEN"
+curl -s "$BASE/api/guide?have=fbbef959845f" -H "Authorization: Bearer $API_TOKEN"
 ```
 
 ```json
-{ "version": "250fa46059a1", "changed": false }
+{ "version": "fbbef959845f", "changed": false }
 ```
 
 Without `have`, or with an older version:
 
 ```json
-{ "version": "250fa46059a1", "changed": true, "guide": "# How to write OpenLoops cards\n..." }
+{ "version": "fbbef959845f", "changed": true, "guide": "# How to write OpenLoops cards\n..." }
 ```
 
 The source is [`server/guide.ts`](../server/guide.ts). Keep it short. An assistant reads all of it each time the version changes.
@@ -117,7 +117,7 @@ Sections: `decision`, `action`, `question_for_you`, `question_from_you`, `stalle
 
 Status: `open`, `done`, `dropped`, `snoozed`. `who` is an alias for `owner`. `options` is `[{ "label", "value" }]`.
 
-`links` is `[{ "label", "url" }]`, at most 6: the places the person goes to act on the card, most useful first. The board shows each one as a button beside Done. `label` is a short verb phrase (`Approve in Ramp`), at most 80 characters. `url` is an `http` or `https` URL, at most 2,000 characters. Sending `links` replaces the whole list, and `null` or `[]` clears it. `link` is the older single, unlabeled URL. It still works and shows as an "Open <host>" button after `links`.
+`links` is `[{ "label", "url" }]`, at most 6: the places the person goes to act on the card, most useful first. The board shows each one as a button beside Done. `label` is a short verb phrase (`Approve in Ramp`), at most 80 characters. `url` is an `http` or `https` URL, at most 2,000 characters. Sending `links` replaces the whole list, and `null` or `[]` clears it. `link` is the older single, unlabeled URL. It still works and shows as an "Open <host>" button after `links`. Gmail links that put the account email in the path (`https://mail.google.com/mail/u/<email>/#…`) now get a "Temporary Error (404)" from Gmail, so the server rewrites them to `https://mail.google.com/mail/?authuser=<email>#…` when saving and when returning stored cards. `/mail/u/<number>/` links are left alone.
 
 ```bash
 curl -s -X POST "$BASE/api/items/upsert" \

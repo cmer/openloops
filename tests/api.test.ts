@@ -158,6 +158,44 @@ describe("upsert", () => {
     }
   });
 
+  it("rewrites email-in-path Gmail links on write and on read", async () => {
+    const oldUrl = "https://mail.google.com/mail/u/carl@littlecampus.ca/#all/1a2095b3646d63ad";
+    const fixed = "https://mail.google.com/mail/?authuser=carl%40littlecampus.ca#all/1a2095b3646d63ad";
+
+    const created = await authed("/api/items/upsert", {
+      method: "POST",
+      body: JSON.stringify({ section: "action", title: "Reply", link: oldUrl, links: [{ label: "Reply in Gmail", url: oldUrl }] }),
+    });
+    const id = ((await created.json()) as { ids: number[] }).ids[0]!;
+    const stored = db.prepare(`SELECT link, links_json FROM items WHERE id = ?`).get(id) as { link: string; links_json: string };
+    expect(stored.link).toBe(fixed);
+    expect(JSON.parse(stored.links_json)[0].url).toBe(fixed);
+
+    await authed("/api/items/upsert", {
+      method: "POST",
+      body: JSON.stringify({ external_key: "mail-1", section: "action", title: "Reply", links: [{ label: "Open", url: oldUrl }] }),
+    });
+    const patched = await authed(`/api/items/${id}`, {
+      method: "PATCH",
+      body: JSON.stringify({ links: [{ label: "Open", url: oldUrl }] }),
+    });
+    expect(((await patched.json()) as { item: { links: { url: string }[] } }).item.links[0]?.url).toBe(fixed);
+
+    // A row saved before the fix still comes out working.
+    db.prepare(`UPDATE items SET link = ?, links_json = ? WHERE id = ?`).run(
+      oldUrl,
+      JSON.stringify([{ label: "Open", url: oldUrl }]),
+      id,
+    );
+    const listed = (await (await authed("/api/items")).json()) as {
+      items: { id: number; external_key: string | null; link: string | null; links: { url: string }[] }[];
+    };
+    const legacy = listed.items.find((entry) => entry.id === id)!;
+    expect(legacy.link).toBe(fixed);
+    expect(legacy.links[0]?.url).toBe(fixed);
+    expect(listed.items.find((entry) => entry.external_key === "mail-1")?.links[0]?.url).toBe(fixed);
+  });
+
   it("adds the links column to a database made before it existed", () => {
     db.close();
     const path = join(dir, "old.db");

@@ -1,7 +1,8 @@
 import { mkdirSync } from "node:fs";
 import { dirname } from "node:path";
 import Database from "better-sqlite3";
-import { REFRESH_WAIT_MS, SECTIONS, type Item, type ItemStatus, type RefreshState, type Section } from "../shared/types.js";
+import { normalizeGmailUrl } from "../shared/gmail.js";
+import { REFRESH_WAIT_MS, SECTIONS, type Item, type ItemLink, type ItemStatus, type RefreshState, type Section } from "../shared/types.js";
 import type { Bot } from "./bots.js";
 import { HttpError } from "./errors.js";
 import type { ItemChanges, ParsedAction } from "./validate.js";
@@ -140,6 +141,15 @@ function parseJsonArray<T>(raw: string | null): T[] | null {
   }
 }
 
+/**
+ * Stored links are fixed on read rather than by a migration: rows written before the Gmail rule
+ * changed come out working, the next upsert rewrites them through validation, and nothing touches
+ * the database at startup.
+ */
+function normalizeLinks(links: ItemLink[] | null): ItemLink[] | null {
+  return links?.map((entry) => ({ ...entry, url: normalizeGmailUrl(entry.url) })) ?? null;
+}
+
 function mapItem(row: ItemRow): Item {
   return {
     id: row.id,
@@ -149,8 +159,8 @@ function mapItem(row: ItemRow): Item {
     title: row.title,
     body: row.body,
     source: row.source,
-    link: row.link,
-    links: parseJsonArray(row.links_json),
+    link: row.link == null ? null : normalizeGmailUrl(row.link),
+    links: normalizeLinks(parseJsonArray(row.links_json)),
     owner: row.owner,
     options: parseJsonArray(row.options_json),
     choice: row.choice,
