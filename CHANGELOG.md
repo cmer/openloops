@@ -2,11 +2,15 @@
 
 All notable changes to OpenLoops are listed here. Versions follow [Semantic Versioning](https://semver.org/): a major version means an existing install or assistant needs changes to keep working. The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
-## [Unreleased]
+## [1.0.1] - 2026-12-10
+
+### Upgrade notes
+
+- None. Links already saved are fixed as they are read, with no migration, and assistants on 1.0.0 pick up the new Gmail rule on their next `GET /api/guide` check.
 
 ### Fixed
 
-- Gmail links open the right thread again. Gmail now answers `https://mail.google.com/mail/u/<email>/#…` with "Temporary Error (404)", so the card guide asks for `https://mail.google.com/mail/?authuser=<email>#all/<thread id>`, and the server rewrites old-format links on save and when it returns stored cards. Assistants pick up the new rule on their next `GET /api/guide` check because the guide version changed.
+- Gmail links open the right thread again. Gmail now answers `https://mail.google.com/mail/u/<email>/#…` with "Temporary Error (404)", so the card guide asks for `https://mail.google.com/mail/?authuser=<email>#all/<thread id>`, and the server rewrites old-format links on save and when it returns stored cards. Assistants pick up the new rule on their next `GET /api/guide` check because the guide version changed. (#14)
 
 ## [1.0.0] - 2026-12-09
 
@@ -39,4 +43,5 @@ For installs running an untagged build from `main`:
 
 - The Docker image builds in stages on a distroless Node runtime. It shrank from 263 MB to 160 MB, and source edits no longer reinstall dependencies. (#10)
 
+[1.0.1]: https://github.com/cmer/openloops/compare/v1.0.0...v1.0.1
 [1.0.0]: https://github.com/cmer/openloops/releases/tag/v1.0.0
